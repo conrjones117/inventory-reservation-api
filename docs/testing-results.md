@@ -127,3 +127,74 @@ These are observations from one job, not latency percentiles, HTTP acknowledgmen
 ## 10. Conclusion
 
 The project demonstrates local REST integration, persistent reservations, asynchronous job processing, retry handling, idempotency and authenticated webhook delivery. The reported tests support completion of the portfolio project's functional validation scope. Production readiness, availability, scalability and comprehensive security remain unverified. No additional application features are required to complete the current documentation milestone.
+
+## 11. Clean-Clone Installation and Reproducibility Testing
+
+**Test date:** December 5, 2026
+
+### Objective
+
+Validate that the published GitHub repository contains the source code,
+dependency definitions, database schema, environment template, and
+testing resources required to recreate and operate the application.
+
+### Test Environment
+
+- Operating system: Windows
+- Source: Fresh clone of the GitHub repository
+- Dependencies: Fresh installation using the committed package lock file
+- Database: Newly created PostgreSQL database (inventory_clone_test)
+- Configuration: New .env file created from .env.example
+- Credentials: Newly generated application secrets
+- Testing: Postman collection and environment imported from the repository
+
+### Verification Results
+
+| Test | Result |
+|---|---|
+| GitHub repository cloning | Passed |
+| Repository file completeness | Passed |
+| Clean dependency installation | Passed |
+| npm dependency audit | 0 vulnerabilities reported |
+| Database schema restoration | Passed |
+| Initial database record counts | Passed |
+| Environment configuration | Passed |
+| Application process startup | Passed |
+| Database connectivity | Passed |
+| API and webhook receiver health checks | Passed |
+| Inventory endpoint verification | Passed |
+| Postman regression testing | Passed |
+| OAuth access token generation | Passed |
+| Asynchronous reservation processing | Passed |
+| Reservation persistence | Passed |
+| Webhook delivery and receipt | Passed |
+| Outbox and inbox event ID matching | Passed |
+| Git working tree verification | Passed |
+
+### Installation Issue Identified
+
+Windows PowerShell initially blocked execution of npm.ps1 due to
+its execution policy.
+
+The issue was resolved by running npm.cmd ci instead of npm ci.
+No application source code, dependency versions, or system security
+settings required modification.
+
+The README installation instructions were updated to document
+this workaround.
+
+### Conclusion
+
+The application was successfully recreated from the published GitHub
+repository using fresh dependencies, a new database, and independently
+configured application credentials.
+
+No application source code modifications were required to complete
+the clean-clone installation and end-to-end testing.
+
+### Testing Limitations
+
+Testing was conducted on the existing Windows development computer.
+This validates local installation reproducibility but does not establish
+compatibility across all operating systems, independent infrastructure,
+or production deployment environments.

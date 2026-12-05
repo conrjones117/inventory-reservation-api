@@ -241,6 +241,15 @@ package-lock.json file.
 ```bash
 npm ci
 ```
+**Windows PowerShell troubleshooting**
+
+If `npm ci` fails because PowerShell script execution is disabled, use:
+
+```powershell
+npm.cmd ci
+```
+
+This installs the same dependencies without requiring changes to the PowerShell execution policy.
 
 ### 8.4 Initialize the PostgreSQL Database
 
