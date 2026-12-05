@@ -1,0 +1,805 @@
+# Inventory Reservation API — generated from reviewed Express routes
+openapi: 3.0.3
+info:
+  title: Inventory Reservation API
+  version: 1.0.0
+  description: API for synchronous inventory reservations, asynchronous jobs, OAuth access tokens, inventory
+    lookups, and signed webhook delivery to a separate receiver. Local development contract based on the
+    current Express implementations.
+servers:
+- url: http://localhost:3000
+  description: Main API server (local)
+- url: http://localhost:4000
+  description: Webhook receiver (local); use only for webhook routes and receiver health
+paths:
+  /oauth/token:
+    post:
+      summary: Obtain an access token
+      description: Issues a JWT access token using client credentials.
+      
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - grant_type
+              - client_id
+              - client_secret
+              properties:
+                grant_type:
+                  type: string
+                  enum:
+                  - client_credentials
+                client_id:
+                  type: string
+                client_secret:
+                  type: string
+                  format: password
+
+      responses:
+        '200':
+          description: Access token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: Unsupported grant type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '401':
+          description: Invalid client credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '500':
+          description: Authentication configuration error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+      servers:
+      - url: http://localhost:3000
+  /api/jobs:
+    post:
+      summary: Submit an asynchronous reservation job
+      security:
+      - oauth2ClientCredentials:
+        - reservations:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReservationRequest'
+      responses:
+        '202':
+          description: Job accepted for asynchronous processing
+          headers:
+            Location:
+              description: Relative URL to retrieve job status
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAcceptedResponse'
+        '400':
+          description: Invalid SKU, quantity, or JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Missing, malformed, invalid, or expired token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '403':
+          description: Token lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/SimpleError'
+      servers:
+      - url: http://localhost:3000
+  /api/jobs/{id}:
+    get:
+      summary: Retrieve asynchronous job status
+      security:
+      - oauth2ClientCredentials:
+        - reservations:create
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Job retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobStatusResponse'
+        '400':
+          description: Invalid job identifier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '403':
+          description: Token lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/SimpleError'
+      servers:
+      - url: http://localhost:3000
+  /api/reservations:
+    post:
+      summary: Create an inventory reservation
+      description: 'Creates a reservation when inventory is available. Reusing an Idempotency-Key with
+        the same normalized SKU and quantity returns the existing reservation. Reusing it with different
+        data returns HTTP 409.
+
+        '
+      security:
+      - oauth2ClientCredentials:
+        - reservations:create
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: Unique request identifier of 8 to 100 allowed characters
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+          pattern: ^[a-zA-Z0-9_-]{8,100}$
+        example: order-12345
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReservationRequest'
+      responses:
+        '201':
+          description: New reservation created (idempotentReplay is false)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResponse'
+        '200':
+          description: Existing reservation returned (idempotentReplay is true)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResponse'
+        '400':
+          description: Invalid SKU, quantity, idempotency key, or JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '403':
+          description: Token lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '404':
+          description: SKU not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Insufficient inventory or idempotency key conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Reservation rate limit exceeded
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/SimpleError'
+      servers:
+      - url: http://localhost:3000
+  /api/reservations/{id}:
+    get:
+      summary: Retrieve a reservation
+      description: Retrieve an existing reservation by its ID. This route currently has no authentication
+        middleware.
+      servers:
+      - url: http://localhost:3000
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Reservation retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationLookupResponse'
+        '400':
+          description: Invalid reservation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '404':
+          description: Reservation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '500':
+          description: Reservation lookup failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+  /api/inventory/{sku}:
+    get:
+      summary: Retrieve inventory quantity
+      description: Returns the mock inventory quantity, not the quantity available after existing reservations.
+        No authentication middleware on this route.
+      servers:
+      - url: http://localhost:3000
+      parameters:
+      - name: sku
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Inventory quantity retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryResponse'
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+  /api/product-check/{sku}:
+    get:
+      summary: Check whether a product is in stock
+      description: Calls the main API inventory endpoint and returns a transformed response. inStock reflects
+        whether the raw inventory quantity is greater than zero; existing reservations are not subtracted.
+      servers:
+      - url: http://localhost:3000
+      parameters:
+      - name: sku
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Product availability check completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCheckResponse'
+        '404':
+          description: Upstream inventory lookup failed (for an unknown SKU)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '500':
+          description: Inventory lookup or processing failed; may include internal error details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCheckFailure'
+        default:
+          description: Non-success status propagated from the inventory API
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+  /api/external-todo/{id}:
+    get:
+      summary: Retrieve a todo from an external API
+      description: Fetches a todo from JSONPlaceholder and returns selected fields. The upstream non-success
+        HTTP status is passed through.
+      servers:
+      - url: http://localhost:3000
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Todo retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoResponse'
+        '400':
+          description: Invalid todo ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '404':
+          description: Todo not found by upstream API
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '502':
+          description: Could not reach the external API
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        default:
+          description: Non-success status propagated from external API
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+  /health:
+    get:
+      summary: Health check
+      description: Both local services expose GET /health, with different JSON response shapes. Choose
+        the corresponding server.
+      servers:
+      - url: http://localhost:3000
+        description: Main API health
+      - url: http://localhost:4000
+        description: Webhook receiver health
+      responses:
+        '200':
+          description: Service health status
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/MainHealthResponse'
+                - $ref: '#/components/schemas/ReceiverHealthResponse'
+  /webhooks/reservations:
+    post:
+      summary: Receive a signed reservation event
+      description: Webhook receiver on port 4000. Requires an HMAC signature and timestamp over the exact
+        raw JSON body. Exact signature/timestamp encoding and validity window are implemented in webhook-signature.js
+        and are not specified here. Duplicate event IDs are acknowledged without a second insert.
+      servers:
+      - url: http://localhost:4000
+      parameters:
+      - name: X-Webhook-Timestamp
+        in: header
+        required: true
+        description: Timestamp used by the HMAC verification function.
+        schema:
+          type: string
+      - name: X-Webhook-Signature
+        in: header
+        required: true
+        description: HMAC signature checked against the raw request body and timestamp.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEvent'
+      responses:
+        '200':
+          description: Event accepted or duplicate acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookAcknowledgement'
+        '400':
+          description: Invalid JSON or webhook event fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '401':
+          description: Invalid or missing webhook signature/timestamp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+        '503':
+          description: Webhook secret missing or event could not be persisted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleError'
+components:
+  securitySchemes:
+    oauth2ClientCredentials:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: /oauth/token
+          scopes:
+            reservations:create: Create reservations and submit or retrieve reservation jobs
+  schemas:
+    CreateReservationRequest:
+      type: object
+      required:
+      - sku
+      - quantity
+      properties:
+        sku:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Nonblank SKU; leading and trailing whitespace is trimmed
+          example: ABC-123
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+    JobAcceptedResponse:
+      type: object
+      required:
+      - jobId
+      - jobType
+      - status
+      - statusUrl
+      - createdAt
+      properties:
+        jobId:
+          type: integer
+          example: 123
+        jobType:
+          type: string
+          example: create_reservation
+        status:
+          type: string
+          enum:
+          - pending
+        statusUrl:
+          type: string
+          example: /api/jobs/123
+        createdAt:
+          type: string
+          format: date-time
+    JobStatusResponse:
+      type: object
+      required:
+      - jobId
+      - jobType
+      - status
+      - payload
+      - result
+      - errorMessage
+      - createdAt
+      - startedAt
+      - completedAt
+      properties:
+        jobId:
+          type: integer
+        jobType:
+          type: string
+          example: create_reservation
+        status:
+          type: string
+          enum:
+          - pending
+          - processing
+          - completed
+          - failed
+        payload:
+          $ref: '#/components/schemas/CreateReservationRequest'
+        result:
+          type: object
+          nullable: true
+          additionalProperties: true
+        errorMessage:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+    ReservationResponse:
+      type: object
+      required:
+      - reservationId
+      - sku
+      - quantity
+      - status
+      - createdAt
+      - idempotentReplay
+      properties:
+        reservationId:
+          type: integer
+          example: 42
+        sku:
+          type: string
+          example: ABC-123
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+        status:
+          type: string
+          enum:
+          - reserved
+        createdAt:
+          type: string
+          format: date-time
+        idempotentReplay:
+          type: boolean
+          description: True when the response replays an existing reservation
+    TokenResponse:
+      type: object
+      required:
+      - access_token
+      - token_type
+      - expires_in
+      - scope
+      properties:
+        access_token:
+          type: string
+          description: Signed JWT access token
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        expires_in:
+          type: integer
+          example: 900
+        scope:
+          type: string
+          example: reservations:create
+    ApiError:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+              example: INVALID_QUANTITY
+            message:
+              type: string
+              example: Quantity must be a positive integer.
+    SimpleError:
+      type: object
+      description: String error response used by authentication, lookup, upstream integration and webhook
+        receiver routes.
+      required:
+      - error
+      properties:
+        error:
+          type: string
+          example: Invalid access token
+    ReservationLookupResponse:
+      type: object
+      required:
+      - reservationId
+      - sku
+      - quantity
+      - status
+      - createdAt
+      properties:
+        reservationId:
+          type: integer
+          example: 42
+        sku:
+          type: string
+          example: ABC-123
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+        status:
+          type: string
+          enum:
+          - reserved
+        createdAt:
+          type: string
+          format: date-time
+    InventoryResponse:
+      type: object
+      required:
+      - sku
+      - quantity
+      properties:
+        sku:
+          type: string
+          example: ABC-123
+        quantity:
+          type: integer
+          minimum: 0
+          example: 50
+    ProductCheckResponse:
+      type: object
+      required:
+      - sku
+      - quantity
+      - inStock
+      properties:
+        sku:
+          type: string
+          example: ABC-123
+        quantity:
+          type: integer
+          example: 50
+        inStock:
+          type: boolean
+          example: true
+    ProductCheckFailure:
+      type: object
+      required:
+      - error
+      - details
+      properties:
+        error:
+          type: string
+          example: An error occurred while checking inventory
+        details:
+          type: string
+          description: Raw error message currently exposed by the implementation.
+    TodoResponse:
+      type: object
+      required:
+      - id
+      - title
+      - completed
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Example task
+        completed:
+          type: boolean
+          example: false
+    MainHealthResponse:
+      type: object
+      required:
+      - status
+      - service
+      - timestamp
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+        service:
+          type: string
+          enum:
+          - inventory-api
+        timestamp:
+          type: string
+          format: date-time
+    ReceiverHealthResponse:
+      type: object
+      required:
+      - status
+      - service
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+        service:
+          type: string
+          enum:
+          - webhook-receiver
+    WebhookEvent:
+      type: object
+      required:
+      - eventId
+      - eventType
+      - jobId
+      - data
+      properties:
+        eventId:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$
+        eventType:
+          type: string
+          enum:
+          - reservation.completed
+          - reservation.failed
+        jobId:
+          type: integer
+          minimum: 1
+        data:
+          type: object
+          additionalProperties: true
+          description: Event-specific JSON object. No further field validation is implemented by the receiver.
+    WebhookAcknowledgement:
+      type: object
+      required:
+      - received
+      - eventId
+      - duplicate
+      properties:
+        received:
+          type: boolean
+          enum:
+          - true
+        eventId:
+          type: string
+          format: uuid
+        duplicate:
+          type: boolean
+          description: True when eventId already exists in webhook_inbox.

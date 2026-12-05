@@ -1,0 +1,1002 @@
+{
+  "info": {
+    "name": "Enterprise Inventory API",
+    "description": "Local portfolio API. Import the environment template, populate client credentials, start all four services. Run Final Regression Tests first. Other requests are individual scenarios, not a single ordered suite. Async job status requires polling; successful webhook delivery is verified in PostgreSQL.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Final Regression Tests",
+      "item": [
+        {
+          "name": "GET - Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"API health check returns 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is JSON\", function () {\r\n    pm.response.to.be.json;\r\n});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": false,
+            "followRedirects": true,
+            "protocolVersion": "auto"
+          },
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST - OAuth Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Authentication returns 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Access token is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.access_token)\r\n        .to.be.a(\"string\")\r\n        .and.not.empty;\r\n});\r\n\r\npm.test(\"Token type is Bearer\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.token_type).to.eql(\"Bearer\");\r\n});\r\n\r\npm.test(\"Token expiration is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.expires_in)\r\n        .to.be.a(\"number\")\r\n        .and.to.be.above(0);\r\n});\r\n\r\nif (pm.response.code === 200) {\r\n    const response = pm.response.json();\r\n\r\n    if (response.access_token) {\r\n        pm.environment.set(\r\n            \"accessToken\",\r\n            response.access_token\r\n        );\r\n    }\r\n}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grant_type\": \"client_credentials\",\n  \"client_id\": \"{{clientId}}\",\n  \"client_secret\": \"{{OauthClientSecret}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/oauth/token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Inventory by SKU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Inventory lookup returns 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Correct SKU is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.sku).to.eql(\"ABC-123\");\r\n});\r\n\r\npm.test(\"Quantity is a non-negative integer\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.quantity).to.be.a(\"number\");\r\n    pm.expect(Number.isInteger(response.quantity)).to.be.true;\r\n    pm.expect(response.quantity).to.be.at.least(0);\r\n});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/ABC-123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory",
+                "ABC-123"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Product Availability",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Product check returns 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Correct SKU is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.sku).to.eql(\"ABC-123\");\r\n});\r\n\r\npm.test(\"Quantity is a non-negative integer\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.quantity).to.be.a(\"number\");\r\n    pm.expect(Number.isInteger(response.quantity)).to.be.true;\r\n    pm.expect(response.quantity).to.be.at.least(0);\r\n});\r\n\r\npm.test(\"Stock availability is calculated correctly\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.inStock).to.be.a(\"boolean\");\r\n    pm.expect(response.inStock)\r\n        .to.eql(response.quantity > 0);\r\n});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/product-check/ABC-123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "product-check",
+                "ABC-123"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - External API Integration",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"External API integration returns 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Correct record ID is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.id).to.eql(1);\r\n});\r\n\r\npm.test(\"Title is a non-empty string\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.title)\r\n        .to.be.a(\"string\")\r\n        .and.not.empty;\r\n});\r\n\r\npm.test(\"Completed is a boolean\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.completed).to.be.a(\"boolean\");\r\n});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/external-todo/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "external-todo",
+                "1"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "API Requests and Individual Scenarios",
+      "item": [
+        {
+          "name": "GET - Inventory by SKU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Inventory lookup returns 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Correct SKU is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.sku).to.eql(\"ABC-123\");\r\n});\r\n\r\npm.test(\"Quantity is a non-negative integer\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.quantity).to.be.a(\"number\");\r\n    pm.expect(Number.isInteger(response.quantity)).to.be.true;\r\n    pm.expect(response.quantity).to.be.at.least(0);\r\n});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/ABC-123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory",
+                "ABC-123"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Product Availability",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Product check returns 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Correct SKU is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.sku).to.eql(\"ABC-123\");\r\n});\r\n\r\npm.test(\"Quantity is a non-negative integer\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.quantity).to.be.a(\"number\");\r\n    pm.expect(Number.isInteger(response.quantity)).to.be.true;\r\n    pm.expect(response.quantity).to.be.at.least(0);\r\n});\r\n\r\npm.test(\"Stock availability is calculated correctly\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.inStock).to.be.a(\"boolean\");\r\n    pm.expect(response.inStock)\r\n        .to.eql(response.quantity > 0);\r\n});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/product-check/ABC-123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "product-check",
+                "ABC-123"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Invalid SKU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "\r",
+                  "pm.test(\"Status code is 404\", function () {\r",
+                  "  pm.response.to.have.status(404);\r",
+                  "});\r",
+                  "\r",
+                  "pm.test(\"Correct error message is returned\", function () {\r",
+                  "  const data = pm.response.json();\r",
+                  "  pm.expect(data.error).to.eql(\"Product not found\");\r",
+                  "});\r",
+                  "\r",
+                  "pm.test(\"Error message is a string\", function () {\r",
+                  "  const data = pm.response.json();\r",
+                  "  pm.expect(data.error).to.be.a(\"string\");\r",
+                  "});\r",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/INVALID",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory",
+                "INVALID"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - External API Integration",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"External API integration returns 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Correct record ID is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.id).to.eql(1);\r\n});\r\n\r\npm.test(\"Title is a non-empty string\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.title)\r\n        .to.be.a(\"string\")\r\n        .and.not.empty;\r\n});\r\n\r\npm.test(\"Completed is a boolean\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.completed).to.be.a(\"boolean\");\r\n});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/external-todo/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "external-todo",
+                "1"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Out of Stock Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "\r",
+                  "pm.test(\"Status code is 200\", function () {\r",
+                  "  pm.response.to.have.status(200);\r",
+                  "});\r",
+                  "\r",
+                  "pm.test(\"Inventory quantity is zero\", function () {\r",
+                  "  const data = pm.response.json();\r",
+                  "  pm.expect(data.quantity).to.eql(0);\r",
+                  "});\r",
+                  "\r",
+                  "pm.test(\"Product is not in stock\", function () {\r",
+                  "  const data = pm.response.json();\r",
+                  "  pm.expect(data.inStock).to.eql(false);\r",
+                  "});\r",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/product-check/LMN-789",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "product-check",
+                "LMN-789"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Invalid External ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "\r",
+                  "pm.test(\"Status code is 400\", function () {\r",
+                  "  pm.response.to.have.status(400);\r",
+                  "});\r",
+                  "\r",
+                  "pm.test(\"Correct validation error is returned\", function () {\r",
+                  "  const data = pm.response.json();\r",
+                  "\r",
+                  "  pm.expect(data.error).to.eql(\r",
+                  "    \"Todo ID must be a positive integer\"\r",
+                  "  );\r",
+                  "});\r",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/external-todo/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "external-todo",
+                "abc"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST - Create Reservation",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"idempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reservation created\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test(\"Reservation matches request\", () => {",
+                  "    pm.expect(data.reservationId).to.be.a(\"number\").and.above(0);",
+                  "    pm.expect(data.sku).to.eql(\"ABC-123\");",
+                  "    pm.expect(data.quantity).to.eql(1);",
+                  "    pm.expect(data.status).to.eql(\"reserved\");",
+                  "    pm.expect(Date.parse(data.createdAt)).not.to.be.NaN;",
+                  "  });",
+                  "  pm.collectionVariables.set(\"reservationId\", data.reservationId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"sku\": \"ABC-123\",\r\n  \"quantity\": 1\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST - Reservation - Rate Limit Test",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected rejection or rate limit\", () => pm.expect([400,404,429]).to.include(pm.response.code));",
+                  "if (pm.response.code === 429) {",
+                  "  pm.test(\"Retry-After header is present\", () => pm.expect(pm.response.headers.has(\"Retry-After\")).to.be.true);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"sku\": \"RATE-TEST-001\",\r\n  \"quantity\": 1\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            },
+            "description": "Run repeatedly with a valid token until HTTP 429; a single request does not prove rate limiting. Invalid SKU avoids consuming inventory."
+          },
+          "response": []
+        },
+        {
+          "name": "POST - Reservation - Invalid Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid token returns 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "intentionally-invalid-token",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"sku\": \"ABC-123\",\r\n  \"quantity\": 1\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST - Reservation - Missing Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing token returns 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"sku\": \"ABC-123\",\r\n  \"quantity\": 1\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Reservation by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "\r\npm.test(\"Status code is 200\", function () {\r\n  pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Correct reservation ID is returned\", function () {\r\n  const data = pm.response.json();\r\n  const expectedId = Number(\r\n    pm.collectionVariables.get(\"reservationId\")\r\n  );\r\n\r\n  pm.expect(data.reservationId).to.eql(expectedId);\r\n});\r\n\r\npm.test(\"Reservation status is reserved\", function () {\r\n  const data = pm.response.json();\r\n\r\n  pm.expect(data.status).to.eql(\"reserved\");\r\n});\r\n"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/{{reservationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservations",
+                "{{reservationId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST - OAuth Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Authentication returns 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Access token is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.access_token)\r\n        .to.be.a(\"string\")\r\n        .and.not.empty;\r\n});\r\n\r\npm.test(\"Token type is Bearer\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.token_type).to.eql(\"Bearer\");\r\n});\r\n\r\npm.test(\"Token expiration is returned\", function () {\r\n    const response = pm.response.json();\r\n\r\n    pm.expect(response.expires_in)\r\n        .to.be.a(\"number\")\r\n        .and.to.be.above(0);\r\n});\r\n\r\nif (pm.response.code === 200) {\r\n    const response = pm.response.json();\r\n\r\n    if (response.access_token) {\r\n        pm.environment.set(\r\n            \"accessToken\",\r\n            response.access_token\r\n        );\r\n    }\r\n}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grant_type\": \"client_credentials\",\n  \"client_id\": \"{{clientId}}\",\n  \"client_secret\": \"{{OauthClientSecret}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/oauth/token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "\r\npm.test(\"Health check returns HTTP 200\", function () {\r\n  pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Service reports healthy\", function () {\r\n  const data = pm.response.json();\r\n\r\n  pm.expect(data.status).to.eql(\"ok\");\r\n  pm.expect(data.service).to.eql(\"inventory-api\");\r\n});\r\n\r\npm.test(\"Response contains a request ID\", function () {\r\n  const requestId =\r\n    pm.response.headers.get(\"X-Request-ID\");\r\n\r\n  pm.expect(requestId).to.be.a(\"string\");\r\n  pm.expect(requestId.length).to.be.greaterThan(0);\r\n});\r\n\r\npm.test(\"Response time is below 1000 ms\", function () {\r\n  pm.expect(pm.response.responseTime).to.be.below(1000);\r\n});\r\n"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST - Create Async Job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "\r\npm.test(\"Job submission returns HTTP 202\", function () {\r\n  pm.response.to.have.status(202);\r\n});\r\n\r\npm.test(\"Job starts in pending status\", function () {\r\n  const data = pm.response.json();\r\n  pm.expect(data.status).to.eql(\"pending\");\r\n});\r\n\r\npm.test(\"Response contains a job ID\", function () {\r\n  const data = pm.response.json();\r\n  pm.expect(data.jobId).to.be.a(\"number\");\r\n  pm.expect(data.jobId).to.be.greaterThan(0);\r\n});\r\n\r\npm.test(\"Location header matches job ID\", function () {\r\n  const data = pm.response.json();\r\n  const location = pm.response.headers.get(\"Location\");\r\n\r\n  pm.expect(location).to.eql(`/api/jobs/${data.jobId}`);\r\n});\r\n\r\npm.test(\"Save job ID to environment\", function () {\r\n  const data = pm.response.json();\r\n  pm.environment.set(\"jobId\", data.jobId);\r\n});\r\n"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"sku\": \"ABC-123\",\r\n    \"quantity\": 1\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Async Job Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Job lookup returns 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test(\"Job ID matches\", () => pm.expect(data.jobId).to.eql(Number(pm.environment.get(\"jobId\"))));",
+                  "  pm.test(\"Job status is valid\", () => pm.expect([\"pending\",\"processing\",\"completed\",\"failed\"]).to.include(data.status));",
+                  "  if (data.status === \"completed\") {",
+                  "    pm.test(\"Reservation completed\", () => {",
+                  "      pm.expect(data.result.reservationId).to.be.a(\"number\").and.above(0);",
+                  "      pm.expect(data.result.sku).to.eql(\"ABC-123\");",
+                  "      pm.expect(data.result.quantity).to.eql(1);",
+                  "      pm.expect(data.result.status).to.eql(\"reserved\");",
+                  "    });",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/jobs/{{jobId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{jobId}}"
+              ]
+            },
+            "description": "Poll until completed; failed is a valid status but not a successful reservation."
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Webhook Receiver Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:4000/health",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "4000",
+              "path": [
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST - Webhook - Missing Signature",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Unsigned webhook returns 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"a8f12d10-1234-4567-8901-123456789abc\",\n  \"eventType\": \"reservation.created\",\n  \"data\": {\n    \"reservationId\": 999999,\n    \"sku\": \"ABC-123\",\n    \"quantity\": 1,\n    \"status\": \"reserved\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:4000/webhooks/reservations",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "4000",
+              "path": [
+                "webhooks",
+                "reservations"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Negative signature test. Successful signed delivery is verified through the async job and delivery worker."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "reservationId",
+      "value": ""
+    },
+    {
+      "key": "idempotencyKey",
+      "value": ""
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "3ddfd09f-53ff-44b8-8328-5eeda6c30237",
+  "name": "Inventory API - Local Template",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "clientId",
+      "value": "inventory-client",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "OauthClientSecret",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "jobId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

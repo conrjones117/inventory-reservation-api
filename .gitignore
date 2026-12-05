@@ -1,0 +1,23 @@
+# Environment configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Node.js dependencies
+node_modules/
+
+# Application logs
+*.log
+logs/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Test coverage output
+coverage/
+
+# Temporary files
+*.tmp
+# Local development backups
+server_backup.js
